@@ -114,6 +114,32 @@ class Product:
         self.price = price
         self.stock = stock
 
+    @classmethod
+    def create_discounted_product(
+        cls,
+        product_id: str,
+        name: str,
+        original_price: float,
+        discount_pct: float,
+        stock: int,
+    ) -> Self:
+        if isinstance(original_price, bool) or not isinstance(original_price, (int, float)):
+            raise TypeError("Harga asli harus berupa angka (int atau float).")
+        if original_price < 0:
+            raise ValueError("Harga asli tidak boleh bernilai negatif.")
+        if isinstance(discount_pct, bool) or not isinstance(discount_pct, (int, float)):
+            raise TypeError("Persentase diskon harus berupa angka (int atau float).")
+        if not (0 <= discount_pct <= 100):
+            raise ValueError("Persentase diskon harus berada di antara 0 hingga 100.")
+
+        discounted_price = round(float(original_price) * (1 - float(discount_pct) / 100), 2)
+        return cls(
+            product_id=product_id,
+            name=name,
+            price=discounted_price,
+            stock=stock,
+        )
+
     @property
     def price(self) -> float:
         # Mengambil harga satuan produk secara aman (Getter).
@@ -213,6 +239,8 @@ class OrderItem:
 class Order:
     # Entitas pesanan utama yang menggabungkan Composition dan Aggregation
 
+    DEFAULT_TAX_RATE: float = 0.11
+
     def __init__(self, order_id: str, customer: Customer) -> None:
         if not order_id or not order_id.strip():
             raise ValueError("ID pesanan tidak boleh kosong.")
@@ -223,6 +251,21 @@ class Order:
         self.customer: Customer = customer
         self.items: list[OrderItem] = []
         self.status: str = "PENDING"
+
+    @staticmethod
+    def calculate_tax(amount: float, rate: float = 0.11) -> float:
+        # Menghitung nominal pajak dari suatu jumlah transaksi.
+
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+            raise TypeError("Nominal transaksi harus berupa angka.")
+        if amount < 0:
+            raise ValueError("Nominal transaksi tidak boleh bernilai negatif.")
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)):
+            raise TypeError("Tarif pajak harus berupa angka desimal.")
+        if not (0.0 <= rate <= 1.0):
+            raise ValueError("Tarif pajak harus berada di antara 0.0 hingga 1.0.")
+
+        return round(float(amount) * float(rate), 2)
 
     def add_item(self, product: Product, quantity: int) -> OrderItem:
         # Menambahkan produk ke pesanan dengan membuat OrderItem secara internal.
@@ -254,9 +297,12 @@ class Order:
         # Menghitung total nilai seluruh OrderItem sebelum pajak.
         return sum(item.calculate_subtotal() for item in self.items)
 
-    def calculate_total(self) -> float:
-        # Menghitung total tagihan pesanan.
-        return self.calculate_subtotal()
+    def calculate_total(self, tax_rate: float | None = None) -> float:
+        # Menghitung total tagihan pesanan termasuk pajak (PPN).
+        rate = self.DEFAULT_TAX_RATE if tax_rate is None else tax_rate
+        subtotal = self.calculate_subtotal()
+        tax = self.calculate_tax(subtotal, rate)
+        return round(subtotal + tax, 2)
 
     def __repr__(self) -> str:
         return(

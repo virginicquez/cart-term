@@ -22,7 +22,7 @@ Aplikasi berbasis terminal interaktif (navigasi WASD / Arrow Keys) dengan arsite
 - [x] **Hari 3:** Domain Inheritance & Method Overriding (`CreditCardPayment`, `EWalletPayment`)
 - [x] **Hari 4:** Composition & Aggregation Setup (`Product`, `Customer`, `OrderItem`, `Order`)
 - [x] **Hari 5:** Enkapsulasi & Property Visibility (`__price`, `__stock`, Getter/Setter)
-- [ ] **Hari 6:** Class Methods & Static Methods Integration
+- [x] **Hari 6:** Class Methods & Static Methods Integration
 - [ ] **Hari 7:** File Storage & Data Persistence (**Milestone 1 Checkpoint**)
 
 ### Minggu 2: Alur Bisnis, Eksepsi, & Finalisasi Integrasi
