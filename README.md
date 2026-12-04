@@ -18,7 +18,7 @@ Aplikasi berbasis terminal interaktif (navigasi WASD / Arrow Keys) dengan arsite
 
 ### Minggu 1: Pemodelan Arsitektur & Persistensi Data
 - [x] **Hari 1:** Analysis, Class Diagram Setup, Scaffolding & GitHub Tracker
-- [ ] **Hari 2:** Base & Abstract Class Implementation (`models/base.py`)
+- [x] **Hari 2:** Base & Abstract Class Implementation (`models/base.py`)
 - [ ] **Hari 3:** Domain Inheritance & Method Overriding (`CreditCardPayment`, `EWalletPayment`)
 - [ ] **Hari 4:** Composition & Aggregation Setup (`Product`, `Customer`, `OrderItem`, `Order`)
 - [ ] **Hari 5:** Enkapsulasi & Property Visibility (`__price`, `__stock`, Getter/Setter)
