@@ -7,6 +7,7 @@ from .domain import (
     OrderItem,
     Product,
 )
+from .services import OrderService
 
 __all__ = [
     "PaymentGateway",
@@ -16,4 +17,5 @@ __all__ = [
     "Customer",
     "OrderItem",
     "Order",
+    "OrderService",
 ]
