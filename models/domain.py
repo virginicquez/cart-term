@@ -1,4 +1,4 @@
-from typing import override
+from typing import Any, Self, override
 from .base import PaymentGateway
 
 class CreditCardPayment(PaymentGateway):
@@ -187,6 +187,25 @@ class Product:
             )
         self.stock -= quantity
 
+    def to_dict(self) -> dict[str, Any]:
+        # Serialisasi status objek Product ke dictionary siap-JSON.
+        return {
+            "product_id": self.product_id,
+            "name": self.name,
+            "price": self.__price,
+            "stock": self.__stock,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        # Deserialisasi dictionary JSON menjadi objek Product.
+        return cls(
+            product_id=str(data["product_id"]),
+            name=str(data["name"]),
+            price=float(data["price"]),
+            stock=int(data["stock"]),
+        )
+
     def __repr__(self) -> str:
         return(
             f"Product(id={self.product_id!r}, name={self.name!r}, "
@@ -208,6 +227,23 @@ class Customer:
         self.name: str = name.strip()
         self.email: str = email.strip()
 
+    def to_dict(self) -> dict[str, Any]:
+        # Serialisasi data Customer ke dictionary siap-JSON.
+        return {
+            "customer_id": self.customer_id,
+            "name": self.name,
+            "email": self.email,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        # Deserialisasi dictionary JSON menjadi objek Customer.
+        return cls(
+            customer_id=str(data["customer_id"]),
+            name=str(data["name"]),
+            email=str(data["email"]),
+        )
+
     def __repr__(self) -> str:
         return (
             f"Customer(id={self.customer_id!r}, "
@@ -217,18 +253,60 @@ class Customer:
 class OrderItem:
     # Rincian satu baris barang dalam pesanan.
 
-    def __init__(self, product: Product, quantity: int) -> None:
+    def __init__(
+            self,
+            product: Product,
+            quantity: int,
+            unit_price: float | None = None,
+    ) -> None:
         if not isinstance(product, Product):
             raise TypeError("Parameter product harus berupa instance Product.")
+        if isinstance(quantity, bool) or not isinstance(quantity, int):
+            raise TypeError("Kuantitas item pesanan harus berupa bilangan bulat.")
         if quantity <= 0:
             raise ValueError("Kuantitas item pesanan harus lebih dari 0.")
 
+        if unit_price is None:
+            resolved_price = product.price
+        else:
+            if isinstance(unit_price, bool) or not isinstance(unit_price, (int, float)):
+                raise TypeError("Harga satuan item harus berupa angka.")
+            if unit_price < 0:
+                raise ValueError("Harga satuan item tidak boleh negatif.")
+            resolved_price = float(unit_price)
+
         self.product: Product = product
         self.quantity: int = quantity
-        self.unit_price: float = product.price
+        self.unit_price: float = resolved_price
 
     def calculate_subtotal(self) -> float:
         return self.unit_price * self.quantity
+
+    def to_dict(self) -> dict[str, Any]:
+        # Serialisasi OrderItem ke dictionary siap-JSON.
+        return {
+            "product_id": self.product.product_id,
+            "product_name": self.product.name,
+            "quantity": self.quantity,
+            "unit_price": self.unit_price,
+            "subtotal": self.calculate_subtotal(),
+        }
+
+    @classmethod
+    def from_dict(
+        cls,
+        data: dict[str, Any],
+        products: dict[str, Product],
+    ) -> Self:
+        # Deserialisasi dictionary JSON ke OrderItem dengan menautkan Product.
+        product_id = str(data["product_id"])
+        if product_id not in products:
+            raise KeyError(f"Produk dengan ID '{product_id}' tidak ditemukan saat memuat item.")
+        return cls(
+            product=products[product_id],
+            quantity=int(data["quantity"]),
+            unit_price=float(data["unit_price"]),
+        )
 
     def __repr__(self) -> str:
         return(
@@ -303,6 +381,47 @@ class Order:
         subtotal = self.calculate_subtotal()
         tax = self.calculate_tax(subtotal, rate)
         return round(subtotal + tax, 2)
+
+    def to_dict(self) -> dict[str, Any]:
+        # Serialisasi Order beserta seluruh OrderItem ke dictionary siap-JSON.
+        subtotal = self.calculate_subtotal()
+        tax = self.calculate_tax(subtotal, self.DEFAULT_TAX_RATE)
+        return {
+            "order_id": self.order_id,
+            "customer_id": self.customer.customer_id,
+            "status": self.status,
+            "items": [item.to_dict() for item in self.items],
+            "subtotal": subtotal,
+            "tax": tax,
+            "total": self.calculate_total(),
+        }
+
+    @classmethod
+    def from_dict(
+        cls,
+        data: dict[str, Any],
+        customers: dict[str, Customer],
+        products: dict[str, Product],
+    ) -> Self:
+        # Deserialisasi dictionary JSON ke Order dengan relasi utuh.
+        customer_id = str(data["customer_id"])
+        if customer_id not in customers:
+            raise KeyError(
+                f"Pelanggan dengan ID '{customer_id}' tidak ditemukan "
+                f"saat memuat pesanan '{data.get('order_id')}'."
+            )
+
+        order = cls(
+            order_id=str(data["order_id"]),
+            customer=customers[customer_id],
+        )
+        order.status = str(data.get("status", "PENDING"))
+
+        for item_data in data.get("items", []):
+            item = OrderItem.from_dict(item_data, products)
+            order.items.append(item)
+
+        return order
 
     def __repr__(self) -> str:
         return(

@@ -1,1 +1,49 @@
-{}
+{
+    "products": [
+        {
+            "product_id": "PRD-001",
+            "name": "Mechanical Keyboard",
+            "price": 750000.0,
+            "stock": 10
+        },
+        {
+            "product_id": "PRD-002",
+            "name": "Gaming Headset",
+            "price": 800000.0,
+            "stock": 8
+        }
+    ],
+    "customers": [
+        {
+            "customer_id": "CUST-001",
+            "name": "Virginia",
+            "email": "virginia@mail.com"
+        }
+    ],
+    "orders": [
+        {
+            "order_id": "ORD-001",
+            "customer_id": "CUST-001",
+            "status": "PAID",
+            "items": [
+                {
+                    "product_id": "PRD-001",
+                    "product_name": "Mechanical Keyboard",
+                    "quantity": 1,
+                    "unit_price": 750000.0,
+                    "subtotal": 750000.0
+                },
+                {
+                    "product_id": "PRD-002",
+                    "product_name": "Gaming Headset",
+                    "quantity": 2,
+                    "unit_price": 800000.0,
+                    "subtotal": 1600000.0
+                }
+            ],
+            "subtotal": 2350000.0,
+            "tax": 258500.0,
+            "total": 2608500.0
+        }
+    ]
+}
