@@ -66,8 +66,17 @@ class EWalletPayment(PaymentGateway):
 
     @property
     def balance(self) -> float:
-        # Mengambil informasi sisa salso e-wallet secara aman.
+        # Mengambil informasi sisa saldo e-wallet secara aman (Getter).
         return self.__balance
+
+    @balance.setter
+    def balance(self, value: float) -> None:
+        # Memperbarui saldo e-wallet dengan validasi anti-negatif (Setter).
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError("Saldo e-wallet harus berupa angka (int atau float).")
+        if value < 0:
+            raise ValueError("Saldo e-wallet tidak boleh bernilai negatif.")
+        self.__balance = float(value)
 
     @override
     def process_payment(self, amount: float) -> bool:
@@ -100,8 +109,46 @@ class Product:
 
         self.product_id: str = product_id.strip()
         self.name: str = name.strip()
-        self.price: float = float(price)
-        self.stock: int = int(stock)
+        self.__price: float = 0.0
+        self.__stock: int = 0
+        self.price = price
+        self.stock = stock
+
+    @property
+    def price(self) -> float:
+        # Mengambil harga satuan produk secara aman (Getter).
+        return self.__price
+
+    @price.setter
+    def price(self, value: float) -> None:
+        # Mengatur harga produk dengan validasi tipe dan nilai non-negatif.
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError("Harga produk harus berupa angka (int atau float).")
+        if value < 0:
+            raise ValueError("Harga produk tidak boleh bernilai negatif.")
+        self.__price = float(value)
+
+    @property
+    def stock(self) -> int:
+        # Mengambil jumlah stok produk secara aman (Getter).
+        return self.__stock
+
+    @stock.setter
+    def stock(self, value: int) -> None:
+        # Mengatur jumlah stok produk dengan validasi bilangan bulat non-negatif.
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError("Stok produk harus berupa bilangan bulat (int).")
+        if value < 0:
+            raise ValueError("Stok produk tidak boleh bernilai negatif.")
+        self.__stock = value
+
+    def add_stock(self, quantity: int) -> None:
+        # Menambahkan stok produk (restock) ke inventaris.
+        if isinstance(quantity, bool) or not isinstance(quantity, int):
+            raise TypeError("Jumlah penambahan stok harus berupa bilangan bulat.")
+        if quantity <= 0:
+            raise ValueError("Jumlah penambahan stok harus lebih dari 0.")
+        self.__stock += quantity
 
     def reduce_stock(self, quantity: int) -> None:
         # Mengurangi jumlah stok produk sesuai kuantitas pembelian.
