@@ -5,11 +5,11 @@ class CreditCardPayment(PaymentGateway):
     # Implementasi metode pembayaran menggunakan kartu kredit.
 
     def __init__(
-        self,
-        card_number: str, # Nomor kartu 16 digit (bisa menggunakan spasi atau strip).
-        card_holder: str, # Nama pemilik kartu.
-        limit: float, # Batas kredit tersedia.
-        gateway_name: str = "Credit Card Gateway", # Nama penyedia layanan kartu kredit.
+            self,
+            card_number: str,
+            card_holder: str,
+            limit: float,
+            gateway_name: str = "Credit Card Gateway",
     ) -> None:
         super().__init__(gateway_name=gateway_name)
 
@@ -42,10 +42,10 @@ class EWalletPayment(PaymentGateway):
     # Implementasi metode pembayaran menggunakan e-wallet.
 
     def __init__(
-        self,
-        phone_number: str, # Nomor ponsel terdaftar (10-15 digit).
-        provider: str, # Nama penyedia e-wallet.
-        balance: float, # Saldo awal dompet digital.
+            self,
+            phone_number: str,
+            provider: str,
+            balance: float,
     ) -> None:
         if not provider or not provider.strip():
             raise ValueError("Nama provider e-wallet tidak boleh kosong.")
@@ -81,4 +81,139 @@ class EWalletPayment(PaymentGateway):
         return(
             f"EWalletPayment(provider={self.provider}, "
             f"phone={self.phone_number!r}, balance={self.__balance:.2f})"
+        )
+
+class Product:
+    # Representasi produk di dalam inventaris CartTerm.
+
+    def __init__(
+            self,
+            product_id: str,
+            name: str,
+            price: float,
+            stock: int,
+    ) -> None:
+        if not product_id or not product_id.strip():
+            raise ValueError("ID produk tidak boleh kosong.")
+        if not name or not name.strip():
+            raise ValueError("Nama produk tidak boleh kosong.")
+
+        self.product_id: str = product_id.strip()
+        self.name: str = name.strip()
+        self.price: float = float(price)
+        self.stock: int = int(stock)
+
+    def reduce_stock(self, quantity: int) -> None:
+        # Mengurangi jumlah stok produk sesuai kuantitas pembelian.
+        if quantity <= 0:
+            raise ValueError("Jumlah pengurangan stok harus lebih dari 0.")
+        if quantity > self.stock:
+            raise ValueError(
+                f"Stok '{self.name}' tidak mencukupi"
+                f"(tersedia: {self.stock}, diminta: {quantity})."
+            )
+        self.stock -= quantity
+
+    def __repr__(self) -> str:
+        return(
+            f"Product(id={self.product_id!r}, name={self.name!r}, "
+            f"price={self.price:.2f}, stock={self.stock})"
+        )
+
+class Customer:
+    # Representasi pelangga CartTerm yang hidup independen dari Order.
+
+    def __init__(self, customer_id: str, name: str, email: str) -> None:
+        if not customer_id or not customer_id.strip():
+            raise ValueError("ID pelanggan tidak boleh kosong.")
+        if not name or not name.strip():
+            raise ValueError("Nama pelanggan tidak boleh kosong.")
+        if not email or "@" not in email.strip():
+            raise ValueError("Format email pelanggan tidak valid.")
+
+        self.customer_id: str = customer_id.strip()
+        self.name: str = name.strip()
+        self.email: str = email.strip()
+
+    def __repr__(self) -> str:
+        return (
+            f"Customer(id={self.customer_id!r}, "
+            f"name={self.name!r}, email={self.email!r})"
+        )
+
+class OrderItem:
+    # Rincian satu baris barang dalam pesanan.
+
+    def __init__(self, product: Product, quantity: int) -> None:
+        if not isinstance(product, Product):
+            raise TypeError("Parameter product harus berupa instance Product.")
+        if quantity <= 0:
+            raise ValueError("Kuantitas item pesanan harus lebih dari 0.")
+
+        self.product: Product = product
+        self.quantity: int = quantity
+        self.unit_price: float = product.price
+
+    def calculate_subtotal(self) -> float:
+        return self.unit_price * self.quantity
+
+    def __repr__(self) -> str:
+        return(
+            f"OrderItem(product={self.product.name!r}, "
+            f"qty={self.quantity}, unit_price={self.unit_price:.2f})"
+        )
+
+class Order:
+    # Entitas pesanan utama yang menggabungkan Composition dan Aggregation
+
+    def __init__(self, order_id: str, customer: Customer) -> None:
+        if not order_id or not order_id.strip():
+            raise ValueError("ID pesanan tidak boleh kosong.")
+        if not isinstance(customer, Customer):
+            raise TypeError("Parameter customer harus berupa instance Customer.")
+
+        self.order_id: str = order_id.strip()
+        self.customer: Customer = customer
+        self.items: list[OrderItem] = []
+        self.status: str = "PENDING"
+
+    def add_item(self, product: Product, quantity: int) -> OrderItem:
+        # Menambahkan produk ke pesanan dengan membuat OrderItem secara internal.
+
+        if not isinstance(product, Product):
+            raise TypeError("Parameter product harus berupa instance Product.")
+        if quantity <= 0:
+            raise ValueError("Kuantitas pembelian harus lebih dari 0.")
+
+        for existing_item in self.items:
+            if existing_item.product.product_id == product.product_id:
+                existing_item.quantity += quantity
+                return existing_item
+
+        new_item = OrderItem(product=product, quantity=quantity)
+        self.items.append(new_item)
+        return new_item
+
+    def remove_item(self, product_id: str) -> bool:
+        # Menghapus baris item berdasarkan produc_id dari daftar pesanan.
+
+        for index, item in enumerate(self.items):
+            if item.product.product_id == product_id:
+                del self.items[index]
+                return True
+        return False
+
+    def calculate_subtotal(self) -> float:
+        # Menghitung total nilai seluruh OrderItem sebelum pajak.
+        return sum(item.calculate_subtotal() for item in self.items)
+
+    def calculate_total(self) -> float:
+        # Menghitung total tagihan pesanan.
+        return self.calculate_subtotal()
+
+    def __repr__(self) -> str:
+        return(
+            f"Order(id={self.order_id!r}, customer={self.customer.name!r}, "
+            f"items={len(self.items)}, status={self.status!r},"
+            f"total={self.calculate_total():.2f})"
         )

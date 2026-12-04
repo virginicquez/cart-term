@@ -1,6 +1,6 @@
 # Class Diagram — CartTerm (Opsi B: E-Commerce)
 
-Diagram arsitektur awal untuk sistem **CartTerm** (Python 3.12+).
+Diagram arsitektur awal untuk sistem **CartTerm**.
 
 ```mermaid
 classDiagram
