@@ -4,13 +4,19 @@
             "product_id": "PRD-001",
             "name": "Mechanical Keyboard",
             "price": 750000.0,
-            "stock": 10
+            "stock": 9
         },
         {
             "product_id": "PRD-002",
             "name": "Gaming Headset",
-            "price": 800000.0,
+            "price": 690000.0,
             "stock": 8
+        },
+        {
+            "product_id": "PRD-003",
+            "name": "Ergonomic Mouse",
+            "price": 235000.0,
+            "stock": 9
         }
     ],
     "customers": [
@@ -44,6 +50,30 @@
             "subtotal": 2350000.0,
             "tax": 258500.0,
             "total": 2608500.0
+        },
+        {
+            "order_id": "ORD-002",
+            "customer_id": "CUST-001",
+            "status": "PAID",
+            "items": [
+                {
+                    "product_id": "PRD-003",
+                    "product_name": "Ergonomic Mouse",
+                    "quantity": 1,
+                    "unit_price": 235000.0,
+                    "subtotal": 235000.0
+                },
+                {
+                    "product_id": "PRD-001",
+                    "product_name": "Mechanical Keyboard",
+                    "quantity": 1,
+                    "unit_price": 750000.0,
+                    "subtotal": 750000.0
+                }
+            ],
+            "subtotal": 985000.0,
+            "tax": 108350.0,
+            "total": 1093350.0
         }
     ]
 }
