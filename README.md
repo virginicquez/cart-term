@@ -28,7 +28,7 @@ Aplikasi berbasis terminal interaktif (navigasi WASD / Arrow Keys) dengan arsite
 ### Minggu 2: Alur Bisnis, Eksepsi, & Finalisasi Integrasi
 - [x] **Hari 8:** Custom Exception Class Creation (`exceptions/custom_exceptions.py`)
 - [x] **Hari 9:** Business Logic Execution Flow (`models/services.py`)
-- [ ] **Hari 10:** Exception Handling Integration (`try-except-else-finally`)
+- [x] **Hari 10:** Exception Handling Integration (`try-except-else-finally`)
 - [ ] **Hari 11:** Data Validation, Edge Case Handling & TUI Navigation (`ui/menu.py`)
 - [ ] **Hari 12:** Code Refactoring & PEP 8 Review
 - [ ] **Hari 13:** End-to-End System Integration Testing

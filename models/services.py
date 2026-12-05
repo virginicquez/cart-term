@@ -1,5 +1,9 @@
+from datetime import datetime
+from typing import Any
+
 from exceptions import (
     DuplicateEntityError,
+    ECommerceError,
     EmptyOrderError,
     EntityNotFoundError,
     InsufficientStockError,
@@ -22,26 +26,96 @@ class OrderService:
         self.products: dict[str, Product] = {}
         self.customers: dict[str, Customer] = {}
         self.orders: list[Order] = []
+        self.transaction_logs: list[dict[str, Any]] = []
+        self.last_load_error: str | None = None
+        self._is_loading: bool = False
+        self._transaction_in_progress: bool = False
         self.load_state()
 
-    # PERSISTENSI & UTILITAS ID
+    # AUDIT LOG & PERSISTENSI DATA
 
-    def load_state(self) -> None:
-        # Memuat ulang produk, pelanggan, dan pesanan dari berkas JSON.
-        data = self.persistence.load_data()
+    def _record_log(
+            self,
+            action: str,
+            status: str,
+            message: str,
+            reference_id: str | None = None,
+            error_code: str | None = None,
+    ) -> dict[str, Any]:
+        # Mencatat satu entri log audit operasi ke memori layanan.
+        entry: dict[str, Any] = {
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "action": action,
+            "reference_id": reference_id,
+            "status": status,
+            "error_code": error_code,
+            "message": message,
+        }
+        self.transaction_logs.append(entry)
+        return entry
 
-        self.products = {
-            item["product_id"]: Product.from_dict(item)
-            for item in data.get("products", [])
-        }
-        self.customers = {
-            item["customer_id"]: Customer.from_dict(item)
-            for item in data.get("customers", [])
-        }
-        self.orders = [
-            Order.from_dict(item, self.customers, self.products)
-            for item in data.get("orders", [])
-        ]
+    def get_transaction_logs(self) -> list[dict[str, Any]]:
+        # Mengembalikan salinan daftar log audit transaksi dan sistem.
+        return list(self.transaction_logs)
+
+    def load_state(self) -> bool:
+        # Memuat produk, pelanggan, dan pesanan dari JSON secara aman.
+
+        self._is_loading = True
+        loaded_products: dict[str, Product] = {}
+        loaded_customers: dict[str, Customer] = {}
+        loaded_orders: list[Order] = []
+        load_status = "FAILED"
+        log_message = ""
+        error_code: str | None = None
+
+        try:
+            data = self.persistence.load_data()
+            loaded_products = {
+                item["product_id"]: Product.from_dict(item)
+                for item in data.get("products", [])
+            }
+            loaded_customers = {
+                item["customer_id"]: Customer.from_dict(item)
+                for item in data.get("customers", [])
+            }
+            loaded_orders = [
+                Order.from_dict(item, loaded_customers, loaded_products)
+                for item in data.get("orders", [])
+            ]
+        except (ValueError, KeyError, TypeError) as err:
+            self.products = {}
+            self.customers = {}
+            self.orders = []
+            self.last_load_error = (f"Data pada '{self.persistence.file_path}' tidak valid: {err}")
+            error_code = "STORAGE DATA CORRUPT"
+            log_message = self.last_load_error
+            return False
+        except OSError as arr:
+            self.products = {}
+            self.customers = {}
+            self.orders = []
+            self.last_load_error = (f"Gagal membaca berkas '{self.persistence.file_path}': {err}")
+            error_code = "STORAGE_IO_ERROR"
+            log_message = self.last_load_error
+            return False
+        else:
+            self.products = loaded_products
+            self.customers = loaded_customers
+            self.orders = loaded_orders
+            self.last_load_error = None
+            load_status = "SUCCESS"
+            log_message = (f"Berhasil memuat {len(self.products)} produk, {len(self.customers)} pelanggan, dan {len(self.orders)} pesanan.")
+            return True
+        finally:
+            self._is_loading = False
+            self._record_log(
+                action="LOAD_STATE",
+                status=load_status,
+                message=log_message,
+                reference_id=str(self.persistence.file_path),
+                error_code=error_code,
+            )
 
     def save_state(self) -> None:
         # Menyimpan seluruh status inventaris, pelanggan, dan pesanan ke JSON.
@@ -51,7 +125,13 @@ class OrderService:
             "customers": [customer.to_dict() for customer in self.customers.values()],
             "orders": [order.to_dict() for order in self.orders],
         }
-        self.persistence.save_data(payload)
+        try:
+            self.persistence.save_data(payload)
+        except OSError as err:
+            raise ECommerceError(
+                message=f"Gagal menyimpan data ke '{self.persistence.file_path}': {err}",
+                error_code="STORAGE_WRITE_ERROR",
+            )
 
     @staticmethod
     def _generate_next_id(prefix: str, existing_ids: list[str]) -> str:
@@ -127,13 +207,17 @@ class OrderService:
         if stock < 0:
             raise InvalidProductDataError("stock", "Stok produk tidak boleh bernilai negatif.")
 
-        product = Product.create_discounted_product(
-            product_id=resolved_id,
-            name=name,
-            original_price=original_price,
-            discount_pct=discount_pct,
-            stock=stock,
-        )
+        try:
+            product = Product.create_discounted_product(
+                product_id=resolved_id,
+                name=name,
+                original_price=original_price,
+                discount_pct=discount_pct,
+                stock=stock,
+            )
+        except (ValueError, TypeError) as err:
+            raise InvalidProductDataError("product", str(err)) from err
+        
         self.products[product.product_id] = product
         self.save_state()
         return product
@@ -155,7 +239,12 @@ class OrderService:
         product = self.get_product(product_id)
         if quantity <= 0:
             raise InvalidProductDataError("quantity", "Jumlah penambahan stok harus lebih dari 0.")
-        product.add_stock(quantity)
+        
+        try:
+            product.add_stock(quantity)
+        except (ValueError, TypeError) as err:
+            raise InvalidProductDataError("quantity", str(err)) from err
+        
         self.save_state()
         return product
 
@@ -164,7 +253,12 @@ class OrderService:
         product = self.get_product(product_id)
         if new_price < 0:
             raise InvalidProductDataError("price", "Harga produk tidak boleh bernilai negatif.")
-        product.price = new_price
+        
+        try:
+            product.price = new_price
+        except (ValueError, TypeError) as err:
+            raise InvalidProductDataError("price", str(err)) from err
+        
         self.save_state()
         return product
 
@@ -181,7 +275,14 @@ class OrderService:
         if resolved_id in self.customers:
             raise DuplicateEntityError("Pelanggan", resolved_id)
 
-        customer = Customer(customer_id=resolved_id, name=name, email=email)
+        try:
+            customer = Customer(customer_id=resolved_id, name=name, email=email)
+        except(ValueError, TypeError) as err:
+            raise ECommerceError(
+                message=f"Data pelanggan tidak valid: {err}",
+                error_code="CUST_INVALID_DATA",
+            ) from err
+        
         self.customers[customer.customer_id] = customer
         self.save_state()
         return customer
@@ -298,3 +399,81 @@ class OrderService:
 
         self.save_state()
         return True
+
+    def process_checkout_safe(
+            self,
+            order: Order,
+            payment: PaymentGateway,
+    ) -> dict[str, Any]:
+        # Menjalankan checkout terproteksi penuh dengan blok `try-except-else-finally`.
+
+        self._transaction_in_progress = True
+        result: dict[str, Any] = {
+            "success": False,
+            "order_id": order.order_id,
+            "status": order.status,
+            "error_code": None,
+            "message": "",
+            "receipt": None,
+        }
+        log_status = "FAILED"
+
+        try:
+            self.checkout_order(order, payment)
+        except EmptyOrderError as err:
+            result["error_code"] = err.error_code
+            result["message"] = str(err)
+            result["status"] = order.status
+        except InsufficientStockError as err:
+            result["error_code"] = err.error_code
+            result["message"] = str(err)
+            result["status"] = order.status
+            result["details"] = {
+                "product_name": err.product_name,
+                "available": err.available,
+                "requested": err.requested,
+            }
+        except PaymentFailedError as err:
+            result["error_code"] = err.error_code
+            result["message"] = str(err)
+            result["status"] = order.status
+            result["details"] = {
+                "gateway_name": err.gateway_name,
+                "amount": err.amount,
+                "reason": err.reason,
+            }
+        except ECommerceError as err:
+            result["error_code"] = err.error_code
+            result["message"] = str(err)
+            result["status"] = order.status
+        except Exception as err:
+            result["error_code"] = "UNEXPECTED_ERR"
+            result["message"] = (f"Terjadi kesalahan tak terduga saat checkout: {err}")
+            result["status"] = order.status
+        else:
+            subtotal = order.calculate_subtotal()
+            tax = Order.calculate_tax(subtotal, Order.DEFAULT_TAX_RATE)
+            total = order.calculate_total()
+            log_status = "SUCCESS"
+            result["success"] = True
+            result["status"] = order.status
+            result["message"] = (f"Pesanan '{order.order_id}' berhasil dibayar melalui {payment.gateway_name}.")
+            result["receipt"] = {
+                "order_id": order.order_id,
+                "customer_name": order.customer.name,
+                "gateway": payment.gateway_name,
+                "item_count": len(order.items),
+                "subtotal": subtotal,
+                "tax": tax,
+                "total": total,
+            }
+        finally:
+            self._transaction_in_progress = False
+            self._record_log(
+                action="CHECKOUT",
+                status=log_status,
+                message=result["message"],
+                reference_id=order.order_id,
+                error_code=result["error_code"],
+            )
+        return result
